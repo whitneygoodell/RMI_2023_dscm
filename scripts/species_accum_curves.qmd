@@ -1,0 +1,56 @@
+---
+title: "PS RMI 2023 DSCM species accumulation curves"
+subtitle: "generating spp accum curves for dropcam data"
+author: "whitney"
+format: html
+---
+
+# Overview
+
+This script outlines the process for generating species accumulation curves for the RMI 2023 dropcam data.
+This examines Bikar and Bokak atolls
+
+
+```{r}
+#| label: setup
+
+library(tidyverse)
+library(readxl)
+library(vegan)
+library(PristineSeasR2)
+
+file_path <- "G:/.shortcut-targets-by-id/16vjFvzPNgx8MuRqNqZj-Uqc08bkAVKqX/Pristine Seas/SCIENCE/expeditions/RMI-2023/data/primary/raw/dscm/annotations/RMI_DOEX0090_Data_Summary part1 v1.xlsx"
+
+# read in specific tabs
+taxa_raw <- read_excel(file_path, sheet = "Tator_Data_Summary")
+metadata <- read_excel(file_path, sheet = "Field_Log_Metadata", skip = 1)
+```
+
+Prep and clean the data
+```{r}
+#| label: prep data
+
+# join tabs, filter for Bikar and Bokak, clean empty strings
+clean_data <- taxa_raw %>%
+  # Join with metadata based on the Deployment column
+  left_join(metadata, by = "Deployment") %>%
+  
+  # Filter for our target locations and remove shallow deployments (<200 m)
+  filter(Location %in% c("Bikar", "Bokak"),
+         `Depth (m)` >= 200) %>%
+  
+  # Clean up taxonomic columns: replace any blank strings or "NA" text with actual R NAs.
+  # This makes it much easier to logically determine the "lowest" taxonomic level later.
+  mutate(across(c(Phylum, Class, Subclass, Order, Suborder, Family, 
+                  Subfamily, Genus, Subgenus, Species, ScientificName), 
+                ~na_if(trimws(.), ""))) %>%
+  mutate(across(c(Phylum, Class, Subclass, Order, Suborder, Family, 
+                  Subfamily, Genus, Subgenus, Species, ScientificName), 
+                ~na_if(., "NA")))
+
+# Confirm merge worked
+head(clean_data)
+# Check the dimensions to see how many observations we're working with
+dim(clean_data)
+
+```
